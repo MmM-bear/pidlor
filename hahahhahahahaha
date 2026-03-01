@@ -1,0 +1,115 @@
+local player = game.Players.LocalPlayer
+ local char = player.Character or player.CharacterAdded:Wait()
+ local root = char:WaitForChild("HumanoidRootPart")
+ local PlayerGui = player:WaitForChild("PlayerGui")
+
+ local MAP = workspace:WaitForChild("Map")
+
+ local LIME = Color3.fromRGB(0, 255, 0)
+ local CLICK_SPEED = 0.000000001
+ local WAIT_TIME = 8.7
+
+ -- UI Setup
+ if PlayerGui:FindFirstChild("AutoPuzzleGui") then PlayerGui.AutoPuzzleGui:Destroy() end
+ local gui = Instance.new("ScreenGui", PlayerGui)
+ gui.Name = "AutoPuzzleGui"
+ gui.ResetOnSpawn = false
+
+ local frame = Instance.new("Frame", gui)
+ frame.Size = UDim2.new(0, 250, 0, 100)
+ frame.Position = UDim2.new(0.5, -125, 0.05, 0)
+ frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+ frame.Active = true
+ frame.Draggable = true
+ local corner = Instance.new("UICorner", frame)
+ corner.CornerRadius = UDim.new(0, 8)
+
+ local title = Instance.new("TextLabel", frame)
+ title.Size = UDim2.new(1, 0, 0, 30)
+ title.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ title.Text = "Auto Wire"
+ title.TextColor3 = Color3.new(1, 1, 1)
+ title.Font = Enum.Font.SourceSansBold
+ title.TextSize = 16
+ Instance.new("UICorner", title)
+
+ local label = Instance.new("TextLabel", frame)
+ label.Size = UDim2.new(1, -10, 0, 40)
+ label.Position = UDim2.new(0, 5, 0, 40)
+ label.BackgroundTransparency = 1
+ label.TextColor3 = Color3.new(1, 1, 1)
+ label.TextScaled = true
+ label.Text = "Idle"
+
+ local minBtn = Instance.new("TextButton", frame)
+ minBtn.Size = UDim2.new(0, 25, 0, 25)
+ minBtn.Position = UDim2.new(1, -30, 0, 2.5)
+ minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+ minBtn.Text = "-"
+ minBtn.TextColor3 = Color3.new(1, 1, 1)
+ Instance.new("UICorner", minBtn)
+
+ local isMinimized = false
+ minBtn.MouseButton1Click:Connect(function()
+ isMinimized = not isMinimized
+ frame:TweenSize(isMinimized and UDim2.new(0, 250, 0, 30) or UDim2.new(0, 250, 0, 100), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.2)
+ label.Visible = not isMinimized
+ end)
+
+ local function autoClick()
+ for _, name in ipairs({"Wires", "Wire"}) do
+ for _, item in ipairs(MAP:GetDescendants()) do
+ if item.Name == name then
+ local parts = item:IsA("BasePart") and {item} or item:GetDescendants()
+ for _, p in ipairs(parts) do
+ if p:IsA("BasePart") and p.Transparency < 1 and p.Color ~= LIME then
+ local cd = p:FindFirstChildOfClass("ClickDetector")
+ if cd then fireclickdetector(cd) end
+ end
+ end
+ end
+ end
+ end
+ end
+
+ local function countdown(seconds, msg)
+ local start = tick()
+ while tick() - start < seconds do
+ local remaining = math.max(0, seconds - (tick() - start))
+ label.Text = string.format("%s: %.2fs", msg, remaining)
+ autoClick()
+ task.wait(CLICK_SPEED)
+ end
+ end
+
+ local function teleportTo(targetPos)
+ if not targetPos then return end
+ root.CFrame = CFrame.new(targetPos + Vector3.new(0, 0, -0.3))
+ end
+
+ task.spawn(function()
+ -- Fix Wires
+ local wires = {}
+ for _, item in ipairs(MAP:GetDescendants()) do
+ if item.Name == "Wire" and item:IsA("Model") then
+ table.insert(wires, item)
+ end
+ end
+
+ if #wires == 0 then
+ label.Text = "провода не найдены!"
+ task.wait(2)
+ gui:Destroy()
+ return
+ end
+
+ for i, wire in ipairs(wires) do
+ label.Text = "Wire " .. i
+ teleportTo(wire:GetPivot().Position)
+ countdown(WAIT_TIME, "Fixing")
+ end
+
+ label.Text = "провода сделаны!"
+ task.wait(2)
+ gui:Destroy()
+ end)
